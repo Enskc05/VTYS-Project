@@ -1,0 +1,61 @@
+services:
+
+  # ── PostgreSQL ──────────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: sinav_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       sinavtakvim
+      POSTGRES_USER:     sinav_admin
+      POSTGRES_PASSWORD: Admin1234!
+    ports:
+      - "5432:5432"           # host'tan psql ile de bağlanabilirsin
+    volumes:
+      - pg_data:/var/lib/postgresql/data          # veri kalıcı
+      - ./db/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./db/02_constraints.sql:/docker-entrypoint-initdb.d/02_constraints.sql
+      - ./db/03_views.sql:/docker-entrypoint-initdb.d/03_views.sql
+      - ./db/04_functions.sql:/docker-entrypoint-initdb.d/04_functions.sql
+      - ./db/05_triggers.sql:/docker-entrypoint-initdb.d/05_triggers.sql
+      - ./db/06_security.sql:/docker-entrypoint-initdb.d/06_security.sql
+      - ./db/07_seed.sql:/docker-entrypoint-initdb.d/07_seed.sql
+      - pg_backups:/backups                       # BONUS: yedek klasörü
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sinav_admin -d sinavtakvim"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Flask Backend ───────────────────────────────────────────
+  backend:
+    build: ./backend
+    container_name: sinav_backend
+    restart: unless-stopped
+    environment:
+      DB_HOST:     db
+      DB_PORT:     5432
+      DB_NAME:     sinavtakvim
+      DB_ADMIN_USER: sinav_admin
+      DB_ADMIN_PASS: Admin1234!
+      DB_VIEWER_USER: sinav_viewer
+      DB_VIEWER_PASS: Viewer1234!
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ── Nginx Frontend ──────────────────────────────────────────
+  frontend:
+    build: ./frontend
+    container_name: sinav_frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+volumes:
+  pg_data:
+  pg_backups:

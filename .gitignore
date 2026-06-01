@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+backend/.env
+local_backups/
+*.sql.bak
+node_modules/
+frontend/dist/
+.vite/
